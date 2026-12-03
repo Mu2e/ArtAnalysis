@@ -28,6 +28,7 @@
 
 // models
 #include "ArtAnalysis/TrkDiag/inc/TrkOnlyPID_v0.hxx"
+#include "ArtAnalysis/TrkDiag/inc/TrkOnlyPID_v1.hxx"
 
 // C++
 #include <iostream>
@@ -39,6 +40,10 @@
 using namespace std;
 
 namespace TMVA_SOFIE_TrkOnlyPID_v0 {
+  class Session;
+}
+
+namespace TMVA_SOFIE_TrkOnlyPID_v1 {
   class Session;
 }
 
@@ -66,7 +71,7 @@ namespace mu2e {
       float evaluateMVA(const KalSeed& seed, const KalSeedDtDt* dtdt);
 
       // MVA version-specific calls
-      float evaluateMVA_v0(const KalSeed& seed, const KalSeedDtDt* dtdt);
+      float evaluateMVA_v0_1(const KalSeed& seed, const KalSeedDtDt* dtdt, const bool v0);
 
       std::vector<std::string> kalSeeds_;
       std::vector<std::string> kalSeedDtDts_;
@@ -75,6 +80,7 @@ namespace mu2e {
       int debugLevel_;
 
       std::shared_ptr<TMVA_SOFIE_TrkOnlyPID_v0::Session> mva_v0_;
+      std::shared_ptr<TMVA_SOFIE_TrkOnlyPID_v1::Session> mva_v1_;
   };
 
   //================================================================
@@ -86,7 +92,7 @@ namespace mu2e {
     , debugLevel_(conf().debug())
   {
 
-    if(MVAVersion_ > 0) throw cet::exception("RECO") << "Unknown MVA feature version " << MVAVersion_;
+    if(MVAVersion_ > 1) throw cet::exception("RECO") << "Unknown MVA feature version " << MVAVersion_;
 
     if(conf().kalSeedDtDts(kalSeedDtDts_)) {
       if(kalSeeds_.size() != kalSeedDtDts_.size()) throw cet::exception("RECO") << "KalSeed and KalSeedDtDt lists must match";
@@ -102,10 +108,12 @@ namespace mu2e {
     // Define the MVA
     ConfigFileLookupPolicy configFile;
     if     (MVAVersion_ == 0) mva_v0_ = std::make_shared<TMVA_SOFIE_TrkOnlyPID_v0::Session>(configFile(conf().datFilename()));
+    if     (MVAVersion_ == 1) mva_v1_ = std::make_shared<TMVA_SOFIE_TrkOnlyPID_v1::Session>(configFile(conf().datFilename()));
   }
 
   //================================================================
-  float TrackOnlyPID::evaluateMVA_v0(const KalSeed& seed, const KalSeedDtDt* dtdt) {
+  // MVA versions 0 and 1 use the same features
+  float TrackOnlyPID::evaluateMVA_v0_1(const KalSeed& seed, const KalSeedDtDt* dtdt, const bool v0) {
     double score = -999.; // < -1 = invalid
 
     if(!dtdt) return score;
@@ -127,7 +135,7 @@ namespace mu2e {
     std::array<float,4> features = {activeFrac, nullFrac, fitcon, slope};
 
     // Evaluate the MVA
-    const auto mvaout = mva_v0_->infer(features.data());
+    const auto mvaout = (v0) ? mva_v0_->infer(features.data()) : mva_v1_->infer(features.data());
     score = mvaout[0];
     if(debugLevel_ > 0) {
       printf("[TrackOnlyPID::%s] Input features: {%.3f, %.3f, %.3f, %.3f} output: %.5f\n", __func__,
@@ -148,7 +156,7 @@ namespace mu2e {
 
     // Evaluate the MVA using the proper call for the given version
     switch(MVAVersion_) {
-    case  0: score = evaluateMVA_v0(seed, dtdt); break;
+    case  0: case 1: score = evaluateMVA_v0_1(seed, dtdt, MVAVersion_ == 0); break;
     default: throw cet::exception("RECO") << "Unknown MVA feature version " << MVAVersion_;
     }
 
