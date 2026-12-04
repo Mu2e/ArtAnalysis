@@ -92,11 +92,11 @@ namespace mu2e {
     , debugLevel_(conf().debug())
   {
 
-    if(MVAVersion_ > 1) throw cet::exception("RECO") << "Unknown MVA feature version " << MVAVersion_;
+    if(MVAVersion_ > 1 || MVAVersion_ < 0) throw cet::exception("RECO") << "Unknown MVA feature version " << MVAVersion_;
 
     if(conf().kalSeedDtDts(kalSeedDtDts_)) {
       if(kalSeeds_.size() != kalSeedDtDts_.size()) throw cet::exception("RECO") << "KalSeed and KalSeedDtDt lists must match";
-    } else if(MVAVersion_ == 0) {
+    } else if(MVAVersion_ <= 1) {
       throw cet::exception("RECO") << "KalSeedDtDt is not provided but is required for MVA feature version 0";
     }
 
@@ -108,7 +108,8 @@ namespace mu2e {
     // Define the MVA
     ConfigFileLookupPolicy configFile;
     if     (MVAVersion_ == 0) mva_v0_ = std::make_shared<TMVA_SOFIE_TrkOnlyPID_v0::Session>(configFile(conf().datFilename()));
-    if     (MVAVersion_ == 1) mva_v1_ = std::make_shared<TMVA_SOFIE_TrkOnlyPID_v1::Session>(configFile(conf().datFilename()));
+    else if(MVAVersion_ == 1) mva_v1_ = std::make_shared<TMVA_SOFIE_TrkOnlyPID_v1::Session>(configFile(conf().datFilename()));
+    else throw cet::exception("RECO") << "Unknown MVA feature version " << MVAVersion_;
   }
 
   //================================================================
