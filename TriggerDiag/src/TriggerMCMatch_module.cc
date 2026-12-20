@@ -39,7 +39,7 @@
 
 #include "TTree.h"
 
-#include <cmath>
+#include <algorithm>
 #include <iostream>
 #include <map>
 #include <set>
@@ -57,8 +57,7 @@ namespace mu2e {
       fhicl::Atom<art::InputTag> primaryParticleTag{Name("primaryParticleTag"), Comment("PrimaryParticle product")};
       fhicl::Atom<art::InputTag> strawDigiMCTag{Name("strawDigiMCTag"), Comment("StrawDigiMCCollection product")};
       fhicl::OptionalAtom<art::InputTag> caloShowerSimTag{Name("caloShowerSimTag"), Comment("CaloShowerSimCollection; if absent calo MC energies are -1")};
-      fhicl::Sequence<std::string> triggerPaths{Name("triggerPaths"), Comment("trigger paths (of the TriggerResults of triggerProcess) to evaluate")};
-      fhicl::Atom<std::string> triggerProcess{Name("triggerProcess"), Comment("process of the TriggerResults; empty = current process"), ""};
+      fhicl::Sequence<std::string> triggerPaths{Name("triggerPaths"), Comment("trigger paths (of the TriggerResults of the current process) to evaluate")};
       fhicl::Sequence<std::string> selectionPaths{Name("selectionPaths"), Comment("\"Process:Path\" entries of earlier-process TriggerResults, recorded as sel_<Path>"), std::vector<std::string>()};
       fhicl::Atom<bool> activeHitsOnly{Name("activeHitsOnly"), Comment("KalSeed: count only active TrkStrawHitSeeds"), true};
     };
@@ -82,7 +81,6 @@ namespace mu2e {
     art::InputTag _ppTag, _sdmcTag, _csimTag;
     bool _haveCalo;
     std::vector<std::string> _paths;
-    std::string _process;
     std::vector<std::pair<std::string,std::string>> _selPaths; // process, path
     bool _activeOnly;
 
@@ -93,7 +91,7 @@ namespace mu2e {
     std::map<int, std::pair<double,double>> _crystalE; // crystalID -> (primary, family) energy
 
     // summary counters
-    long _nevents = 0, _nhits = 0, _nmismatch = 0;
+    long _nevents = 0, _nhits = 0;
 
     // tree
     TTree* _tree = nullptr;
@@ -118,7 +116,6 @@ namespace mu2e {
     _sdmcTag(conf().strawDigiMCTag()),
     _haveCalo(false),
     _paths(conf().triggerPaths()),
-    _process(conf().triggerProcess()),
     _activeOnly(conf().activeHitsOnly())
   {
     _haveCalo = conf().caloShowerSimTag(_csimTag);
@@ -126,7 +123,10 @@ namespace mu2e {
       auto pos = s.find(':');
       if (pos == std::string::npos || pos == 0 || pos + 1 >= s.size())
         throw cet::exception("CONFIG") << "TriggerMCMatch: selectionPaths entry \"" << s << "\" must be \"Process:Path\"\n";
-      _selPaths.emplace_back(s.substr(0,pos), s.substr(pos+1));
+      auto path = s.substr(pos+1);
+      for (auto const& sp : _selPaths)
+        if (sp.second == path) throw cet::exception("CONFIG") << "TriggerMCMatch: selectionPaths has more than one entry for path \"" << path << "\", which would give duplicate sel_" << path << " branches\n";
+      _selPaths.emplace_back(s.substr(0,pos), path);
     }
     _pbr.resize(_paths.size());
     _sbr.resize(_selPaths.size());
@@ -182,7 +182,8 @@ namespace mu2e {
 
   void TriggerMCMatch::countHit(size_t idigi, StrawId const& sid, Counts& c) {
     ++_nhits;
-    if (idigi >= _sdmc->size() || !((*_sdmc)[idigi].strawId() == sid)) { ++_nmismatch; return; }
+    if (idigi >= _sdmc->size() || !((*_sdmc)[idigi].strawId() == sid))
+      throw cet::exception("DATA") << "TriggerMCMatch: trigger straw hit " << idigi << " (straw " << sid << ") does not match the StrawDigiMC in " << _sdmcTag << "\n";
     ++c.nhit;
     auto const& sgs = (*_sdmc)[idigi].earlyStrawGasStep();
     if (sgs.isNull()) return;
@@ -271,17 +272,26 @@ namespace mu2e {
 
     // primaries (missing or empty product: nothing matches)
     _prim.clear(); _famCache.clear();
-    auto ppH = event.getHandle<PrimaryParticle>(_ppTag);
-    if (ppH.isValid()) {
-      for (auto const& sp : ppH->primarySimParticles()) if (sp.isNonnull()) _prim.insert(sp);
-    }
+    auto ppH = event.getValidHandle<PrimaryParticle>(_ppTag);
+    for (auto const& sp : ppH->primarySimParticles()) if (sp.isNonnull()) _prim.insert(sp);
     _sdmc = event.getValidHandle<StrawDigiMCCollection>(_sdmcTag).product();
+    // the primaries must point into the same SimParticle collection as the straw hits, or nothing matches
+    if (!_prim.empty()) {
+      for (auto const& d : *_sdmc) {
+        auto const& sgs = d.earlyStrawGasStep();
+        if (sgs.isNull()) continue;
+        if (sgs->simParticle().id() != _prim.begin()->id())
+          throw cet::exception("CONFIG") << "TriggerMCMatch: " << _ppTag << " and " << _sdmcTag
+                                         << " refer to different SimParticle collections\n";
+        break;
+      }
+    }
     fillCaloE(event);
     fillTruth();
 
     // trigger results
-    std::string process = _process;
-    if (process.empty()) process = art::ServiceHandle<art::TriggerNamesService>()->getProcessName();
+    art::ServiceHandle<art::TriggerNamesService> tns;
+    const std::string process = tns->getProcessName();
     auto trH = event.getValidHandle<art::TriggerResults>(art::InputTag("TriggerResults", "", process));
     TriggerResultsNavigator nav(trH.product());
 
@@ -295,7 +305,8 @@ namespace mu2e {
 
       // TriggerInfo of the last module in the path that produced one
       const TriggerInfo* ti = nullptr;
-      auto mods = nav.triggerModules(path);
+      auto mods = tns->getTrigPathModules(path);
+      if (mods.empty()) throw cet::exception("CONFIG") << "TriggerMCMatch: no modules found for path " << path << " of process " << process << "\n";
       for (auto it = mods.rbegin(); it != mods.rend() && !ti; ++it) {
         auto h = event.getHandle<TriggerInfo>(art::InputTag(*it, "", process));
         if (h.isValid()) ti = h.product();
@@ -350,16 +361,16 @@ namespace mu2e {
     for (size_t is = 0; is < _selPaths.size(); ++is) {
       _sbr[is].sel = false;
       auto h = event.getHandle<art::TriggerResults>(art::InputTag("TriggerResults", "", _selPaths[is].first));
-      if (!h.isValid()) continue;
+      if (!h.isValid()) throw cet::exception("CONFIG") << "TriggerMCMatch: no TriggerResults from process " << _selPaths[is].first << " for selection path " << _selPaths[is].second << "\n";
       TriggerResultsNavigator snav(h.product());
-      if (snav.validPath(_selPaths[is].second)) _sbr[is].sel = snav.accepted(_selPaths[is].second);
+      if (!snav.validPath(_selPaths[is].second)) throw cet::exception("CONFIG") << "TriggerMCMatch: selection path " << _selPaths[is].second << " is not in TriggerResults of process " << _selPaths[is].first << "\n";
+      _sbr[is].sel = snav.accepted(_selPaths[is].second);
     }
     _tree->Fill();
   }
 
   void TriggerMCMatch::endJob() {
-    std::cout << "TriggerMCMatch summary: events " << _nevents << " hits " << _nhits
-              << " index_mismatches " << _nmismatch << std::endl;
+    std::cout << "TriggerMCMatch summary: events " << _nevents << " hits " << _nhits << std::endl;
   }
 
 }

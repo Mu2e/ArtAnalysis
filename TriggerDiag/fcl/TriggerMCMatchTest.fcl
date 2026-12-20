@@ -2,6 +2,10 @@
 # trigger paths to the MC primary particle(s).  The output tree is written to the TFileService file.
 #   mu2e -c ArtAnalysis/TriggerDiag/fcl/TriggerMCMatchTest.fcl -S <dig file list> -n 200
 #include "mu2e-trig-config/test/timingTest.fcl"
+# The tracker conditions must match the sample.  timingTest.fcl uses the Run 1A defaults
+# (gasGain 55300, thresholdAnalogNoise 3.5); for nominal-tracker samples (e.g. MDC2025ba, be)
+# also add, after the includes:
+#   #include "Offline/TrackerConditions/fcl/run2conditions_epilog.fcl"
 
 physics.trigger_paths : [ "apr_TrkDe_80m70p", "cpr_TrkDe_80m70p", "calo_photon" ]
 physics.analyzers : {
