@@ -1,0 +1,21 @@
+# Example: run the trigger menu on dig files and match the objects that fire the main
+# trigger paths to the MC primary particle(s).  The output tree is written to the TFileService file.
+#   mu2e -c ArtAnalysis/TriggerDiag/fcl/TriggerMCMatchTest.fcl -S <dig file list> -n 200
+#include "mu2e-trig-config/test/timingTest.fcl"
+
+physics.trigger_paths : [ "apr_TrkDe_80m70p", "cpr_TrkDe_80m70p", "calo_photon" ]
+physics.analyzers : {
+  TriggerMCMatch : {
+    module_type         : TriggerMCMatch
+    primaryParticleTag  : "compressDigiMCs"
+    strawDigiMCTag      : "compressDigiMCs"
+    caloShowerSimTag    : "compressDigiMCs"
+    triggerPaths        : [ "apr_TrkDe_80m70p", "cpr_TrkDe_80m70p", "calo_photon" ]
+    selectionPaths      : [ "Digitize:TriggerableLHPath" ]
+  }
+}
+physics.trigMCMatchEnd : [ TriggerMCMatch ]
+physics.end_paths : [ trigMCMatchEnd ]
+services.TFileService.fileName : "triggerMCMatch.root"
+# the test job drops everything it does not need
+outputs : @erase
