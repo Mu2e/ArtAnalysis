@@ -1,0 +1,135 @@
+#
+# GNNHelixDump example job: reruns the trigger reconstruction on the digis of an existing OnSpill dig file
+# (the "retrigger" pattern) and writes the GNNHelixDump ntuple (<module label>/events: hits, TZ time clusters,
+# APR / CPR helices and MC truth; schema in src/GNNHelixDump_module.cc). No art output.
+#
+# The unfiltered path DumpPath runs the producers of the APR and CPR tracker paths once for every event, so every
+# event has TZ clusters and helix candidates. The real paths listed in physics.trigger_paths are run only to
+# record their decisions (trig_<path> branches).
+#
+# Run:  mu2e -c ArtAnalysis/TrkDiag/fcl/GNNHelixDump.fcl -s <dig file(s)> -n <events>
+# Output: nts.owner.gnnhelix.version.sequencer.root (TFileService); change with
+#   services.TFileService.fileName : "..."
+#
+# Trigger tuning scenario: Production/JobConfig/digitize/prolog.fcl includes conditions/run1a.fcl (reduced
+# tracker) and its values are @protect_ignore (first include wins). Here run2.fcl is included first (nominal
+# tracker, Sim_best v1_5); include run1a.fcl first for a reduced-tracker input.
+#include "mu2e-trig-config/core/conditions/run2.fcl"
+#include "Offline/fcl/minimalMessageService.fcl"
+#include "Offline/fcl/standardServices.fcl"
+#include "Production/JobConfig/common/prolog.fcl"
+#include "Production/JobConfig/digitize/prolog.fcl"
+
+#include "mu2e-trig-config/core/trigProducers.fcl"
+#include "mu2e-trig-config/core/trigFilters.fcl"
+#include "mu2e-trig-config/core/trigRecoSequences.fcl"
+
+BEGIN_PROLOG
+TriggerableTrigger: {
+  module_type : TriggerResultsFilter
+  ProcessName : Digitize
+  TriggerNames : [ "TriggerableLHPath", "TriggerableTwoTrackPath", "TriggerableCaloPath" ]
+}
+# no CFO decoding (it would replace the simulated event window marker of the input); read the
+# digis first (Prefetch, as in mu2e-trig-config/test/timingTest.fcl)
+TrigRecoSequences.cfoDataGen : [ TriggerableTrigger, Prefetch ]
+END_PROLOG
+
+#include "mu2e-trig-config/core/trigSequences.fcl"
+#include "mu2e-trig-config/gen/trig_physMenuPSConfig_OnSpill.fcl"
+#include "mu2e-trig-config/gen/trig_physMenu_OnSpill.fcl"
+
+process_name: GNNHelixDump
+
+source : {
+  module_type : RootInput
+  inputCommands: [ "keep *",
+    # old trigger output
+    "drop mu2e::HelixSeed*_*_*_*",
+    "drop mu2e::KalSeed*_*_*_*",
+    "drop mu2e::TriggerInfo_*_*_*",
+    "drop mu2e::CaloClusters_*_*_*",
+    "drop mu2e::TimeClusters_*_*_*",
+    "drop mu2e::CosmicTrackSeeds_*_*_*",
+    "drop mu2e::IntensityInfo*_*_*_*",
+    "drop mu2e::RecoCount_*_*_*",
+    "drop mu2e::PrescaleFilterFraction_*_*_Digitize" ]
+}
+
+services : @local::Services.Reco
+
+physics : {
+  producers : {
+    @table::TrigProducers.producers
+    Prefetch : {
+      module_type            : PrefetchDAQData
+      fetchCaloDigis         : true
+      fetchStrawDigis        : true
+      fetchCaloFragments     : false
+      fetchTrkFragments      : false
+      fetchAllFragments      : false
+      fetchEWM               : true
+      fetchPBT               : true
+      caloDigiCollectionTag  : "CaloDigiMaker"
+      strawDigiCollectionTag : "makeSD"
+      caloFragmentTag        : ""
+      trkFragmentTag         : ""
+      ewmTag                 : "EWMProducer"
+      pbtTag                 : "EWMProducer"
+      debugLevel             : 0
+    }
+  }
+  filters : {
+    @table::TrigFilters.filters
+    @table::Trig_physMenuPSConfig
+    TriggerableTrigger : @local::TriggerableTrigger
+  }
+  analyzers : {
+    gnnhelix : {
+      module_type    : GNNHelixDump
+      comboHitTag    : "TrigFlagPH"
+      timeClusterTag : "TrigTZClusterFinder"
+      aprHelixTag    : "TrigAprHelixMerger"
+      cprHelixTag    : "TrigCalHelixMergerDe"
+      strawDigiMCTag : "compressDigiMCs"
+      triggerPaths   : [ "apr_TrkDe_80m70p", "cpr_TrkDe_80m70p", "apr_TrkUe_80m70p", "cpr_HlxDe_50", "apr_Hlx_50" ]
+      onlyTCHits     : false
+      SelectEvents   : [ DumpPath ]
+    }
+  }
+  @table::TrigSequences
+  # unfiltered: the producers only, in the order of the APR and CPR tracker paths
+  DumpPath : [ @sequence::TrigRecoSequences.cfoDataGen,
+    @sequence::TrigRecoSequences.calReco,
+    @sequence::TrigRecoSequences.trkPrepareHits,
+    TrigTZClusterFinder, TrigAprHelixFinder, TrigAprHelixMerger,
+    TrigCalTimePeakFinder, TrigCalHelixFinderDe, TrigCalHelixMergerDe ]
+  # never the whole menu (and no tpr_ / mpr_ paths)
+  trigger_paths : [ DumpPath, apr_TrkDe_80m70p, cpr_TrkDe_80m70p, apr_TrkUe_80m70p, cpr_HlxDe_50, apr_Hlx_50 ]
+  AnaPath : [ gnnhelix ]
+  end_paths : [ AnaPath ]
+}
+# don't remake digis from artdaq fragments
+physics.producers.TrigMakeSD : { module_type : NullProducer }
+
+end_paths : [ AnaPath ]
+
+#include "Production/JobConfig/common/epilog.fcl"
+#include "mu2e-trig-config/core/trigDigiInputsEpilog.fcl"
+
+# tracker conditions of the Digitize job, as in Production/JobConfig/digitize/epilog.fcl
+services.GeometryService.bFieldFile : "Offline/Mu2eG4/geom/bfgeom_reco_v01.txt"
+services.ProditionsService.alignedTracker.useDb : true
+services.ProditionsService.alignedTracker.verbose : 0
+services.ProditionsService.trackerStatus.Settings.useDb : true
+services.ProditionsService.trackerStatus.Settings.verbose : 0
+services.ProditionsService.strawElectronics.useDb : true
+services.ProditionsService.strawElectronics.verbose : 0
+services.ProditionsService.strawElectronics.overrideDbTimeOffsets : true
+
+# conditions database set of the input (dataset tag MDC2025be_best_v1_5 = purpose Sim_best, version v1_5);
+# change when the input was made with another set
+services.DbService.purpose : "Sim_best"
+services.DbService.version : "v1_5"
+
+services.TFileService : { fileName : "nts.owner.gnnhelix.version.sequencer.root" }
