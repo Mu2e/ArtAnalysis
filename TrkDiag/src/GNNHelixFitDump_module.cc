@@ -70,7 +70,8 @@ namespace mu2e {
     int _run, _subrun, _event, _nhel, _nks;
     // per helix
     std::vector<int> hx_nch, hx_pass, hx_nfit;
-    // HelixFilter cut variables per helix (same code as HelixFilter::checkHelix)
+    // HelixFilter cut variables per helix. Mirrors the variable computation in HelixFilter::checkHelix, which is a private
+    // member of HelixFilter_module.cc (no shared header) and returns only pass/fail, so it cannot be called from here.
     std::vector<int> hv_ok, hv_nstraw, hv_nstraw_all, hv_nout, hv_hel, hv_ncalo;
     std::vector<float> hv_ratio, hv_chi2xy, hv_chi2zphi, hv_d0, hv_lam, hv_nloops, hv_mom, hv_pt, hv_edep, hv_mass, hv_slopesig, hv_t0, hv_R;
     // per KalSeed
