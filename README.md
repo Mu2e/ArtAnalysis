@@ -13,8 +13,8 @@ This repo contains analysis modules, tools, and helper classes that work directl
   `obj_P` is the object type: 0 none, 1 KalSeed, 2 HelixSeed, 3 CosmicTrackSeed, 4 CaloCluster, 5 calo trigger seed,
   6 time cluster. `best_pdg_P` is the PDG code of the SimParticle with most hits in the best object. `nhit_P` is -1
   when the path did not fire and for objects that are not straw-hit objects (calorimeter clusters and seeds, time
-  clusters). `ecl_P` is -1 unless the object is a calorimeter cluster, and `eprim_P`, `efam_P` are -1 without
-  `caloShowerSimTag`. Mismatched inputs
+  clusters). `ecl_P` is -1 unless the object is a calorimeter cluster, and `eprim_P`, `efam_P` are -1 unless the object is a
+  calorimeter cluster, and also without `caloShowerSimTag`. Mismatched inputs
   (primaries and straw hits in different SimParticle collections, a straw hit that does not match its StrawDigiMC,
   a missing selection path or trigger path modules) throw. The module must run in the job that runs the trigger paths.
   Example job: `TriggerDiag/fcl/TriggerMCMatchTest.fcl`.

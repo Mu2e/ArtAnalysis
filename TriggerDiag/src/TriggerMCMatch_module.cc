@@ -270,7 +270,7 @@ namespace mu2e {
     ++_nevents;
     _run = event.run(); _subrun = event.subRun(); _event = event.event();
 
-    // primaries (a missing product throws; an empty one, e.g. cosmics, means nothing matches the primary)
+    // primaries (a missing product throws; an empty one, e.g. NoPrimary samples, means nothing matches)
     _prim.clear(); _famCache.clear();
     auto ppH = event.getValidHandle<PrimaryParticle>(_ppTag);
     for (auto const& sp : ppH->primarySimParticles()) if (sp.isNonnull()) _prim.insert(sp);
