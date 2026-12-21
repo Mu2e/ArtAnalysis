@@ -4,29 +4,16 @@
 #   mu2e -c ArtAnalysis/TrkDiag/fcl/GNNHelixDump_gnn.fcl -s <dig> -n 200
 #include "ArtAnalysis/TrkDiag/fcl/GNNHelixDump.fcl"
 
-physics.producers.TrigGNNHelixFinder : {
-  module_type    : GNNHelixFinder
-  comboHitTag    : "TrigFlagPH"
-  timeClusterTag : "TrigTZClusterFinder"
-  weightsFile    : "Offline/TrkPatRec/data/GNNHelixFinder_weights.txt"
-}
-# same overlap removal as the APR path
-physics.producers.TrigGNNHelixMerger : {
-  module_type : MergeHelices
-  HelixFinders : [ "TrigGNNHelixFinder" ]
-  debugLevel : 0
-  deltanh : 5
-  scaleXY : 1.1
-  scaleZPhi : 7.5e-1
-  MinHitOverlapFraction : 0.5
-  MinNHitOverlap : 10
-}
+#include "Offline/TrkPatRec/fcl/GNNHelixFinder.fcl"
+physics.producers.TrigMergedTimeClusters : @local::TrkPatRecGNN.producers.TrigMergedTimeClusters
+physics.producers.TrigGNNHelixFinder     : @local::TrkPatRecGNN.producers.TrigGNNHelixFinder
+physics.producers.TrigGNNHelixMerger     : @local::TrkPatRecGNN.producers.TrigGNNHelixMerger
 physics.DumpPath : [ @sequence::TrigRecoSequences.cfoDataGen,
   @sequence::TrigRecoSequences.calReco,
   @sequence::TrigRecoSequences.trkPrepareHits,
   TrigTZClusterFinder, TrigAprHelixFinder, TrigAprHelixMerger,
-  TrigGNNHelixFinder, TrigGNNHelixMerger,
-  TrigCalTimePeakFinder, TrigCalHelixFinderDe, TrigCalHelixMergerDe ]
+  TrigCalTimePeakFinder, TrigCalHelixFinderDe, TrigCalHelixMergerDe,
+  TrigMergedTimeClusters, TrigGNNHelixFinder, TrigGNNHelixMerger ]
 # raw finder output; TrigGNNHelixMerger = after APR-style overlap removal
 physics.analyzers.gnnhelix.gnnHelixTag : "TrigGNNHelixFinder"
 # TZ cluster threshold the GNN finder was trained with (default 15)

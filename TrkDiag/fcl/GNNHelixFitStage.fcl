@@ -22,9 +22,10 @@ physics.filters.GnnKSNF.noFilter : true
 physics.DumpPath : [ @sequence::TrigRecoSequences.cfoDataGen,
   @sequence::TrigRecoSequences.calReco,
   @sequence::TrigRecoSequences.trkPrepareHits,
-  TrigTZClusterFinder, TrigAprHelixFinder, TrigAprHelixMerger, TrigGNNHelixFinder, TrigGNNHelixMerger,
-  AprHSNF, TrigAprKSF, AprKSNF, GnnHSNF, TrigGnnKSF, GnnKSNF,
-  TrigCalTimePeakFinder, TrigCalHelixFinderDe, TrigCalHelixMergerDe ]
+  TrigTZClusterFinder, TrigAprHelixFinder, TrigAprHelixMerger,
+  TrigCalTimePeakFinder, TrigCalHelixFinderDe, TrigCalHelixMergerDe,
+  TrigMergedTimeClusters, TrigGNNHelixFinder, TrigGNNHelixMerger,
+  AprHSNF, TrigAprKSF, AprKSNF, GnnHSNF, TrigGnnKSF, GnnKSNF ]
 physics.analyzers.gnnhelix.gnnHelixTag : "TrigGNNHelixMerger"
 physics.analyzers.fitApr : { module_type : GNNHelixFitDump
   helixTag : "TrigAprHelixMerger" kalSeedTag : "TrigAprKSF" helixFilterTag : "AprHSNF" kalSeedFilterTag : "AprKSNF"
