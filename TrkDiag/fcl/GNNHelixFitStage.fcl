@@ -1,0 +1,36 @@
+# Fit-stage study: GNNHelixDump_gnn.fcl plus the downstream stages of both tracker paths, unfiltered, for every event:
+#   merged helices -> HelixFilter (noFilter) -> KinKal seed fit (TrigAprKSF / TrigGnnKSF, as in the real paths)
+#   -> KalSeedFilter (noFilter), clones of apr_TrkDe_80m70p (same cuts) for the GNN helices.
+# Output: gnnhelix/events (GNNHelixDump; ah_* = APR merged helices, mh_* = GNN MERGED helices, TrigGNNHelixMerger)
+#         fitApr/events, fitGnn/events (GNNHelixFitDump): helix pass flags, KalSeeds with truth and filter decisions.
+#   mu2e --nthreads 1 --nschedules 1 -c ArtAnalysis/TrkDiag/fcl/GNNHelixFitStage.fcl -s <dig> -n 3000 -T out.root
+#include "ArtAnalysis/TrkDiag/fcl/GNNHelixDump_gnn.fcl"
+
+physics.filters.AprHSNF : @local::physics.filters.AprTrkDe80m70pHSFilter
+physics.filters.AprHSNF.noFilter : true
+physics.filters.AprKSNF : @local::physics.filters.AprTrkDe80m70pKSFilter
+physics.filters.AprKSNF.noFilter : true
+physics.filters.GnnHSNF : @local::physics.filters.AprTrkDe80m70pHSFilter
+physics.filters.GnnHSNF.helixSeedCollection : "TrigGNNHelixMerger"
+physics.filters.GnnHSNF.noFilter : true
+physics.producers.TrigGnnKSF : @local::physics.producers.TrigAprKSF
+physics.producers.TrigGnnKSF.ModuleSettings.HelixSeedCollections : [ "TrigGNNHelixMerger" ]
+physics.filters.GnnKSNF : @local::physics.filters.AprTrkDe80m70pKSFilter
+physics.filters.GnnKSNF.kalSeedCollections : [ "TrigGnnKSF" ]
+physics.filters.GnnKSNF.noFilter : true
+
+physics.DumpPath : [ @sequence::TrigRecoSequences.cfoDataGen,
+  @sequence::TrigRecoSequences.calReco,
+  @sequence::TrigRecoSequences.trkPrepareHits,
+  TrigTZClusterFinder, TrigAprHelixFinder, TrigAprHelixMerger,
+  TrigCalTimePeakFinder, TrigCalHelixFinderDe, TrigCalHelixMergerDe,
+  TrigMergedTimeClusters, TrigGNNHelixFinder, TrigGNNHelixMerger,
+  AprHSNF, TrigAprKSF, AprKSNF, GnnHSNF, TrigGnnKSF, GnnKSNF ]
+physics.analyzers.gnnhelix.gnnHelixTag : "TrigGNNHelixMerger"
+physics.analyzers.fitApr : { module_type : GNNHelixFitDump
+  helixTag : "TrigAprHelixMerger" kalSeedTag : "TrigAprKSF" helixFilterTag : "AprHSNF" kalSeedFilterTag : "AprKSNF"
+  strawDigiMCTag : "compressDigiMCs" SelectEvents : [ DumpPath ] }
+physics.analyzers.fitGnn : { module_type : GNNHelixFitDump
+  helixTag : "TrigGNNHelixMerger" kalSeedTag : "TrigGnnKSF" helixFilterTag : "GnnHSNF" kalSeedFilterTag : "GnnKSNF"
+  strawDigiMCTag : "compressDigiMCs" SelectEvents : [ DumpPath ] }
+physics.AnaPath : [ gnnhelix, fitApr, fitGnn ]

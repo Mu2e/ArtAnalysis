@@ -1,0 +1,21 @@
+# GNNHelixDump.fcl plus the GNN helix finder: TrigGNNHelixFinder runs after TrigAprHelixMerger in DumpPath, and its
+# helices are written by GNNHelixDump as mh_* / h_ml (gnnHelixTag). Needs the GNNHelixFinder and MergeHelices
+# producers (Offline TrkPatRec) and the weights file of the finder. Run from a v1_5 dig file:
+#   mu2e -c ArtAnalysis/TrkDiag/fcl/GNNHelixDump_gnn.fcl -s <dig> -n 200
+# the prolog of GNNHelixFinder.fcl must come before the job body of GNNHelixDump.fcl (fhicl: prologs only before the body)
+#include "Offline/TrkPatRec/fcl/GNNHelixFinder.fcl"
+#include "ArtAnalysis/TrkDiag/fcl/GNNHelixDump.fcl"
+
+physics.producers.TrigMergedTimeClusters : @local::TrkPatRecGNN.producers.TrigMergedTimeClusters
+physics.producers.TrigGNNHelixFinder     : @local::TrkPatRecGNN.producers.TrigGNNHelixFinder
+physics.producers.TrigGNNHelixMerger     : @local::TrkPatRecGNN.producers.TrigGNNHelixMerger
+physics.DumpPath : [ @sequence::TrigRecoSequences.cfoDataGen,
+  @sequence::TrigRecoSequences.calReco,
+  @sequence::TrigRecoSequences.trkPrepareHits,
+  TrigTZClusterFinder, TrigAprHelixFinder, TrigAprHelixMerger,
+  TrigCalTimePeakFinder, TrigCalHelixFinderDe, TrigCalHelixMergerDe,
+  TrigMergedTimeClusters, TrigGNNHelixFinder, TrigGNNHelixMerger ]
+# raw finder output; TrigGNNHelixMerger = after APR-style overlap removal
+physics.analyzers.gnnhelix.gnnHelixTag : "TrigGNNHelixFinder"
+# TZ cluster threshold the GNN finder was trained with (default 15)
+physics.producers.TrigTZClusterFinder.clusterThresh : 10

@@ -74,6 +74,29 @@ cet_build_plugin(ProtonBunchTimeDiag art::module
       Offline::RecoDataProducts
 )
 
+cet_build_plugin(GNNHelixDump art::module
+    REG_SOURCE src/GNNHelixDump_module.cc
+    LIBRARIES REG
+      Offline::BFieldGeom
+      Offline::GeometryService
+      Offline::MCDataProducts
+      Offline::Mu2eUtilities
+      Offline::RecoDataProducts
+      Offline::StoppingTargetGeom
+)
+
+cet_build_plugin(GNNHelixFitDump art::module
+    REG_SOURCE src/GNNHelixFitDump_module.cc
+    LIBRARIES REG
+      Offline::GeometryService
+      Offline::MCDataProducts
+      Offline::Mu2eUtilities
+      Offline::ProditionsService
+      Offline::RecoDataProducts
+      Offline::TrackerConditions
+      Offline::TrackerGeom
+)
+
 cet_build_plugin(RMCWeight art::module
     REG_SOURCE src/RMCWeight_module.cc
     LIBRARIES REG
@@ -112,6 +135,15 @@ cet_build_plugin(StrawResponseTest art::module
 
       Offline::ProditionsService
       Offline::TrackerConditions
+)
+
+cet_build_plugin(TimeClusterMembershipDump art::module
+    REG_SOURCE src/TimeClusterMembershipDump_module.cc
+    LIBRARIES REG
+      art_root_io::TFileService_service
+      Offline::DataProducts
+      Offline::MCDataProducts
+      Offline::RecoDataProducts
 )
 
 cet_build_plugin(TimeClusterDiag art::module
