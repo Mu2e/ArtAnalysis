@@ -91,7 +91,8 @@ namespace mu2e {
     art::ServiceHandle<art::TFileService> tfs;
     _tree = tfs->make<TTree>("events", "helix seeds, fits and filter decisions of one path");
 #define I(n) _tree->Branch(#n, &n)
-    I(_run); I(_subrun); I(_event); I(_nhel); I(_nks);
+    _tree->Branch("run", &_run); _tree->Branch("subrun", &_subrun); _tree->Branch("event", &_event);
+    I(_nhel); I(_nks);
     I(hx_nch); I(hx_pass); I(hx_nfit);
     I(hv_ok); I(hv_nstraw); I(hv_nstraw_all); I(hv_nout); I(hv_hel); I(hv_ncalo);
     I(hv_ratio); I(hv_chi2xy); I(hv_chi2zphi); I(hv_d0); I(hv_lam); I(hv_nloops); I(hv_mom); I(hv_pt); I(hv_edep); I(hv_mass); I(hv_slopesig); I(hv_t0); I(hv_R);

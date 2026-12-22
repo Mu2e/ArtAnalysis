@@ -56,6 +56,7 @@
 #include "messagefacility/MessageLogger/MessageLogger.h"
 
 #include "Offline/BFieldGeom/inc/BFieldManager.hh"
+#include "Offline/DataProducts/inc/PDGCode.hh"
 #include "Offline/GeometryService/inc/DetectorSystem.hh"
 #include "Offline/GeometryService/inc/GeomHandle.hh"
 #include "Offline/MCDataProducts/inc/SimParticle.hh"
@@ -129,7 +130,7 @@ namespace mu2e {
     void clearAll();
     void fillHelices(const HelixSeedCollection& col, const ComboHitCollection& chcol, const StrawDigiMCCollection* sdmcs,
                      const std::vector<int>& rowOfCH, const std::vector<std::vector<int>>& chOfSH,
-                     const std::map<art::Ptr<SimParticle>, int>& pidx, int which, art::ProductID tcid);
+                     const std::map<art::Ptr<SimParticle>, int>& pidx, int which);
 
     art::InputTag _chTag, _tcTag, _aprTag, _cprTag, _sdmcTag, _mlTag;
     bool _hasMLTag = false;
@@ -231,8 +232,8 @@ namespace mu2e {
 
   int GNNHelixDump::charge(int pdg) {
     const int a = std::abs(pdg), s = pdg > 0 ? 1 : -1;
-    if (a == 11 || a == 13 || a == 15) return -s;
-    if (a == 211 || a == 321 || a == 2212) return s;
+    if (a == PDGCode::e_minus || a == PDGCode::mu_minus || a == PDGCode::tau_minus) return -s;
+    if (a == PDGCode::pi_plus || a == PDGCode::K_plus || a == PDGCode::proton) return s;
     if (a > 1000000000) return s * ((a / 10000) % 1000);
     return 0;
   }
@@ -252,7 +253,7 @@ namespace mu2e {
 
   void GNNHelixDump::fillHelices(const HelixSeedCollection& col, const ComboHitCollection& chcol, const StrawDigiMCCollection* sdmcs,
                                 const std::vector<int>& rowOfCH, const std::vector<std::vector<int>>& chOfSH,
-                                const std::map<art::Ptr<SimParticle>, int>& pidx, int which, art::ProductID tcid) {
+                                const std::map<art::Ptr<SimParticle>, int>& pidx, int which) {
 #define SEL(n) (which == 0 ? ah_##n : which == 1 ? ch_##n : mh_##n)
     auto& R = SEL(R); auto& xc = SEL(xc); auto& yc = SEL(yc);
     auto& lam = SEL(lambda); auto& fz0 = SEL(fz0); auto& t0 = SEL(t0);
@@ -270,7 +271,6 @@ namespace mu2e {
       // TZ cluster index: the TC holding the majority of the helix's dumped combo hits (the HelixSeed
       // timeCluster Ptr of the merged helices does not point into the TZ collection; CPR has its own TCs)
       std::map<int, int> tcvotes;
-      (void)tcid;
       const auto& hits = hs.hits();
       nch.push_back(hits.size());
       int nshl = 0;
@@ -503,15 +503,15 @@ namespace mu2e {
     }
 
     // helices
-    fillHelices(aprcol, chcol, sdmcs, rowOfCH, chOfSH, pidx, 0, tcH.isValid() ? tcH.id() : art::ProductID());
-    fillHelices(cprcol, chcol, sdmcs, rowOfCH, chOfSH, pidx, 1, tcH.isValid() ? tcH.id() : art::ProductID());
+    fillHelices(aprcol, chcol, sdmcs, rowOfCH, chOfSH, pidx, 0);
+    fillHelices(cprcol, chcol, sdmcs, rowOfCH, chOfSH, pidx, 1);
     if (_hasMLTag) {
       art::Handle<HelixSeedCollection> mlH;
       event.getByLabel(_mlTag, mlH);
       _hasMl = mlH.isValid();
       const auto& mlcol = _hasMl ? *mlH : noHel;
       _nml = mlcol.size();
-      fillHelices(mlcol, chcol, sdmcs, rowOfCH, chOfSH, pidx, 2, tcH.isValid() ? tcH.id() : art::ProductID());
+      fillHelices(mlcol, chcol, sdmcs, rowOfCH, chOfSH, pidx, 2);
     }
     _tree->Fill();
   }
