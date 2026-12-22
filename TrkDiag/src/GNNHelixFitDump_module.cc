@@ -75,8 +75,8 @@ namespace mu2e {
     std::vector<int> hv_ok, hv_nstraw, hv_nstraw_all, hv_nout, hv_hel, hv_ncalo;
     std::vector<float> hv_ratio, hv_chi2xy, hv_chi2zphi, hv_d0, hv_lam, hv_nloops, hv_mom, hv_pt, hv_edep, hv_mass, hv_slopesig, hv_t0, hv_R;
     // per KalSeed
-    std::vector<int> ks_hel, ks_ok, ks_conv, ks_nhit, ks_nact, ks_ndof, ks_pass, ks_mckey, ks_nmc, ks_nstereo, ks_nplane, ks_q;
-    std::vector<float> ks_chi2, ks_fitcon, ks_momerr, ks_p0, ks_pfirst, ks_pt0, ks_tdip, ks_d0, ks_t0;
+    std::vector<int> ks_hel, ks_ok, ks_conv, ks_nhit, ks_nact, ks_ndof, ks_pass, ks_mckey, ks_nmc, ks_nstereo, ks_nplane;
+    std::vector<float> ks_chi2, ks_fitcon, ks_momerr, ks_pfirst, ks_pt0, ks_tdip, ks_d0, ks_t0;
   };
 
   GNNHelixFitDump::GNNHelixFitDump(const Parameters& c) :
@@ -96,8 +96,8 @@ namespace mu2e {
     I(hx_nch); I(hx_pass); I(hx_nfit);
     I(hv_ok); I(hv_nstraw); I(hv_nstraw_all); I(hv_nout); I(hv_hel); I(hv_ncalo);
     I(hv_ratio); I(hv_chi2xy); I(hv_chi2zphi); I(hv_d0); I(hv_lam); I(hv_nloops); I(hv_mom); I(hv_pt); I(hv_edep); I(hv_mass); I(hv_slopesig); I(hv_t0); I(hv_R);
-    I(ks_hel); I(ks_ok); I(ks_conv); I(ks_nhit); I(ks_nact); I(ks_ndof); I(ks_pass); I(ks_mckey); I(ks_nmc); I(ks_nstereo); I(ks_nplane); I(ks_q);
-    I(ks_chi2); I(ks_fitcon); I(ks_momerr); I(ks_p0); I(ks_pfirst); I(ks_pt0); I(ks_tdip); I(ks_d0); I(ks_t0);
+    I(ks_hel); I(ks_ok); I(ks_conv); I(ks_nhit); I(ks_nact); I(ks_ndof); I(ks_pass); I(ks_mckey); I(ks_nmc); I(ks_nstereo); I(ks_nplane);
+    I(ks_chi2); I(ks_fitcon); I(ks_momerr); I(ks_pfirst); I(ks_pt0); I(ks_tdip); I(ks_d0); I(ks_t0);
 #undef I
   }
 
@@ -109,8 +109,8 @@ namespace mu2e {
   void GNNHelixFitDump::analyze(const art::Event& event) {
     for (auto* v : {&hx_nch, &hx_pass, &hx_nfit, &hv_ok, &hv_nstraw, &hv_nstraw_all, &hv_nout, &hv_hel, &hv_ncalo}) v->clear();
     for (auto* v : {&hv_ratio, &hv_chi2xy, &hv_chi2zphi, &hv_d0, &hv_lam, &hv_nloops, &hv_mom, &hv_pt, &hv_edep, &hv_mass, &hv_slopesig, &hv_t0, &hv_R}) v->clear();
-    for (auto* v : {&ks_hel, &ks_ok, &ks_conv, &ks_nhit, &ks_nact, &ks_ndof, &ks_pass, &ks_mckey, &ks_nmc, &ks_nstereo, &ks_nplane, &ks_q}) v->clear();
-    for (auto* v : {&ks_chi2, &ks_fitcon, &ks_momerr, &ks_p0, &ks_pfirst, &ks_pt0, &ks_tdip, &ks_d0, &ks_t0}) v->clear();
+    for (auto* v : {&ks_hel, &ks_ok, &ks_conv, &ks_nhit, &ks_nact, &ks_ndof, &ks_pass, &ks_mckey, &ks_nmc, &ks_nstereo, &ks_nplane}) v->clear();
+    for (auto* v : {&ks_chi2, &ks_fitcon, &ks_momerr, &ks_pfirst, &ks_pt0, &ks_tdip, &ks_d0, &ks_t0}) v->clear();
     _run = event.run(); _subrun = event.subRun(); _event = event.event();
 
     auto hH = event.getValidHandle<HelixSeedCollection>(_hTag);
@@ -172,13 +172,12 @@ namespace mu2e {
         auto m = seg->momentum3();
         ks_pt0.push_back(m.R()); ks_momerr.push_back(seg->momerr());
         ks_tdip.push_back(1.0 / std::tan(m.Theta()));
-        ks_q.push_back(0);
         double d0 = 0.;
         auto pos = seg->position3();
         if (ks.loopHelixFit()) d0 = std::copysign(seg->loopHelix().minAxisDist(), pos.Cross(m).Z());
         ks_d0.push_back(d0);
       } else {
-        ks_pt0.push_back(-1.f); ks_momerr.push_back(-1.f); ks_tdip.push_back(0.f); ks_q.push_back(0); ks_d0.push_back(0.f);
+        ks_pt0.push_back(-1.f); ks_momerr.push_back(-1.f); ks_tdip.push_back(0.f); ks_d0.push_back(0.f);
       }
       // truth and stereo/plane counts of the active hits
       std::map<int, int> votes;
@@ -204,7 +203,6 @@ namespace mu2e {
         auto s2 = ks.nearestSegment(tfirst);
         ks_pfirst.push_back(s2->momentum3().R());
       } else ks_pfirst.push_back(-1.f);
-      ks_p0.push_back(ks_pt0.back());
     }
     _tree->Fill();
   }
