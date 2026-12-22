@@ -49,6 +49,7 @@
 #include "art/Framework/Services/Registry/ServiceHandle.h"
 #include "art_root_io/TFileService.h"
 #include "canvas/Persistency/Common/TriggerResults.h"
+#include "cetlib_except/exception.h"
 #include "fhiclcpp/types/Atom.h"
 #include "fhiclcpp/types/OptionalAtom.h"
 #include "fhiclcpp/types/Sequence.h"
@@ -140,7 +141,7 @@ namespace mu2e {
     TTree* _tree = nullptr;
 
     // job counters
-    long _nHitsTot = 0, _nSidChecked = 0, _nSidMismatch = 0, _nHelHits = 0, _nHelHitsMatched = 0, _nHelHitsFallback = 0, _nNoSdmc = 0;
+    long _nHitsTot = 0, _nSidChecked = 0, _nSidMismatch = 0, _nHelHits = 0, _nHelHitsMatched = 0, _nHelHitsFallback = 0;
 
     // event
     int _run, _subrun, _event, _nhit, _ntc, _npart, _napr, _ncpr;
@@ -326,20 +327,19 @@ namespace mu2e {
     if (!_paths.empty()) {
       art::Handle<art::TriggerResults> trH;
       event.getByLabel(art::InputTag("TriggerResults", "", moduleDescription().processName()), trH);
+      if (!trH.isValid()) {
+        throw cet::exception("GNNHelixDump") << "no TriggerResults of process " << moduleDescription().processName()
+                                             << " (needed for triggerPaths)\n";
+      }
+      TriggerResultsNavigator nav(trH.product());
       for (size_t i = 0; i < _paths.size(); ++i) {
-        _pass[i] = 0;
-        if (trH.isValid()) {
-          TriggerResultsNavigator nav(trH.product());
-          if (nav.validPath(_paths[i])) _pass[i] = nav.accepted(_paths[i]);
-        }
+        if (!nav.validPath(_paths[i])) throw cet::exception("GNNHelixDump") << "triggerPaths: no path " << _paths[i] << "\n";
+        _pass[i] = nav.accepted(_paths[i]);
       }
     }
-    static const ComboHitCollection noHits;
     static const TimeClusterCollection noTC;
     static const HelixSeedCollection noHel;
-    art::Handle<ComboHitCollection> chH;
-    event.getByLabel(_chTag, chH);
-    const auto& chcol = chH.isValid() ? *chH : noHits;
+    const auto& chcol = *event.getValidHandle<ComboHitCollection>(_chTag);
     art::Handle<TimeClusterCollection> tcH;
     event.getByLabel(_tcTag, tcH);
     _hasTC = tcH.isValid();
@@ -350,10 +350,7 @@ namespace mu2e {
     _hasApr = aprH.isValid(); _hasCpr = cprH.isValid();
     const auto& aprcol = _hasApr ? *aprH : noHel;
     const auto& cprcol = _hasCpr ? *cprH : noHel;
-    art::Handle<StrawDigiMCCollection> sdmcH;
-    event.getByLabel(_sdmcTag, sdmcH);
-    const StrawDigiMCCollection* sdmcs = sdmcH.isValid() ? sdmcH.product() : nullptr;
-    if (!sdmcs) ++_nNoSdmc;
+    const StrawDigiMCCollection* sdmcs = event.getValidHandle<StrawDigiMCCollection>(_sdmcTag).product();
 
     _nhit = chcol.size(); _ntc = tcs.size(); _napr = aprcol.size(); _ncpr = cprcol.size();
 
@@ -522,7 +519,7 @@ namespace mu2e {
   void GNNHelixDump::endJob() {
     mf::LogInfo("GNNHelixDump") << "straw-hit index -> StrawDigiMC alignment: " << _nSidChecked << " straw hits checked, " << _nSidMismatch
                                << " strawId mismatches; helix hits: " << _nHelHits << ", matched by straw hits " << _nHelHitsMatched
-                               << ", by position " << _nHelHitsFallback << "; events without StrawDigiMC " << _nNoSdmc;
+                               << ", by position " << _nHelHitsFallback;
   }
 
 } // namespace mu2e

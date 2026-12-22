@@ -116,9 +116,7 @@ namespace mu2e {
     _ncl.assign(nt, 0); _best.assign(nt, 0); _union.assign(nt, 0); _bestsize.assign(nt, 0);
     _bestcalo.assign(nt, 0); _allsh.assign(nt, 0); _bestidx.assign(nt, -1);
     for (size_t it = 0; it < nt; ++it) {
-      art::Handle<TimeClusterCollection> h;
-      event.getByLabel(_tcTags[it], h);
-      if (!h.isValid()) continue;
+      auto h = event.getValidHandle<TimeClusterCollection>(_tcTags[it]);
       std::set<StrawHitIndex> uni, all;
       _ncl[it] = h->size();
       for (size_t ic = 0; ic < h->size(); ++ic) {

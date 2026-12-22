@@ -117,9 +117,7 @@ namespace mu2e {
     auto asH = event.getValidHandle<KalHelixAssns>(_ksTag);
     auto hiH = event.getValidHandle<TriggerInfo>(_hsInfo);
     auto kiH = event.getValidHandle<TriggerInfo>(_ksInfo);
-    art::Handle<StrawDigiMCCollection> sdH;
-    event.getByLabel(_sdmcTag, sdH);
-    const StrawDigiMCCollection* sdmcs = sdH.isValid() ? sdH.product() : nullptr;
+    const StrawDigiMCCollection* sdmcs = event.getValidHandle<StrawDigiMCCollection>(_sdmcTag).product();
     const auto& hcol = *hH; const auto& kcol = *ksH;
     _nhel = hcol.size(); _nks = kcol.size();
 
