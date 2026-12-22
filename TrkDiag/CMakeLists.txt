@@ -140,6 +140,7 @@ cet_build_plugin(StrawResponseTest art::module
 cet_build_plugin(TimeClusterMembershipDump art::module
     REG_SOURCE src/TimeClusterMembershipDump_module.cc
     LIBRARIES REG
+      art_root_io::TFileService_service
       Offline::DataProducts
       Offline::MCDataProducts
       Offline::RecoDataProducts
