@@ -11,9 +11,15 @@
 # Output: nts.owner.gnnhelix.version.sequencer.root (TFileService); change with
 #   services.TFileService.fileName : "..."
 #
-# Trigger tuning scenario: Production/JobConfig/digitize/prolog.fcl includes conditions/run1a.fcl (reduced
-# tracker) and its values are @protect_ignore (first include wins). Here run2.fcl is included first (nominal
-# tracker, Sim_best v1_5); include run1a.fcl first for a reduced-tracker input.
+# Conditions: the job below is set up for a nominal-tracker input (e.g. FlateMinusMix1BB MDC2025be_best_v1_5): trigger
+# configuration run2.fcl (nominal tracker) and, at the end of the file, run2conditions_epilog.fcl, which sets the
+# gas gain and electronics threshold of the nominal-tracker digitization (without it the Run 1A defaults of
+# Offline are used and the hits and helices differ from those of the input).
+# For a Run 1A (reduced-tracker) input, e.g. CeMLeadingLogMix1BB MDC2025bi_best_v2_0:
+#   - include mu2e-trig-config/core/conditions/run1a.fcl before run2.fcl (Production/JobConfig/digitize/prolog.fcl
+#     includes run1a.fcl and its values are @protect_ignore: the first include wins),
+#   - remove the run2conditions_epilog.fcl include at the end, and
+#   - set services.DbService.version : "v2_0" (tag of the input's conditions set) after the include.
 #include "mu2e-trig-config/core/conditions/run2.fcl"
 #include "Offline/fcl/minimalMessageService.fcl"
 #include "Offline/fcl/standardServices.fcl"
@@ -112,8 +118,6 @@ physics : {
 # don't remake digis from artdaq fragments
 physics.producers.TrigMakeSD : { module_type : NullProducer }
 
-end_paths : [ AnaPath ]
-
 #include "Production/JobConfig/common/epilog.fcl"
 #include "mu2e-trig-config/core/trigDigiInputsEpilog.fcl"
 
@@ -133,3 +137,6 @@ services.DbService.purpose : "Sim_best"
 services.DbService.version : "v1_5"
 
 services.TFileService : { fileName : "nts.owner.gnnhelix.version.sequencer.root" }
+
+# digitization conditions of the nominal tracker (gas gain, thresholds); drop for a Run 1A input (see the top)
+#include "Offline/TrackerConditions/fcl/run2conditions_epilog.fcl"
